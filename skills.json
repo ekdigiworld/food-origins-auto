@@ -1,1 +1,31 @@
-
+{
+  "name": "mobile_full_ai_video",
+  "description": "Triggers a cloud pipeline to generate a full AI-animated faceless video ready for mobile download.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "topic": {
+        "type": "string",
+        "description": "Did you know food origin storytelling videos"
+      },
+      "format": {
+        "type": "string",
+        "enum": ["short", "long", "both"],
+        "default": "short",
+        "description": "short (9:16 vertical), long (16:9 horizontal), or both."
+      },
+      "ai_video_engine": {
+        "type": "string",
+        "enum": ["kling-1.6-pro", "wan-2.1-i2v", "luma-ray-2"],
+        "default": "wan-2.1-i2v",
+        "description": "Cloud AI video generator model."
+      },
+      "delivery": {
+        "type": "string",
+        "enum": ["github_artifact", "telegram_bot"],
+        "default": "telegram_bot"
+      }
+    },
+    "required": ["topic"]
+  }
+}
