@@ -1,1 +1,126 @@
+name: Daily Food Origins Auto-Generator
 
+on:
+  # Runs automatically every day at 02:30 UTC (8:00 AM IST)
+  schedule:
+    - cron: '30 2 * * *'
+
+  # Manual trigger from GitHub web or mobile app
+  workflow_dispatch:
+    inputs:
+      format:
+        description: 'Video Format'
+        required: true
+        default: 'short'
+        type: choice
+        options:
+          - 'short'
+          - 'long'
+          - 'both'
+      custom_topic:
+        description: 'Custom Topic (Leave blank for AI auto-topic)'
+        required: false
+        default: ''
+        type: string
+      ai_video_engine:
+        description: 'AI Video Model'
+        required: true
+        default: 'wan-2.1-i2v'
+        type: choice
+        options:
+          - 'wan-2.1-i2v'
+          - 'kling-1.6-pro'
+          - 'luma-ray-2'
+
+permissions:
+  contents: write
+
+jobs:
+  daily-vertical-short:
+    if: github.event_name == 'schedule' || github.event.inputs.format == 'short' || github.event.inputs.format == 'both'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Generate & Send Daily Short (9:16)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python generate.py \
+            --format "short" \
+            --topic "${{ github.event.inputs.custom_topic }}" \
+            --model "${{ github.event.inputs.ai_video_engine || 'wan-2.1-i2v' }}"
+
+      - name: Upload Short Video Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-short-video
+          path: output/final_short.mp4
+          retention-days: 7
+
+      - name: Save Topic History
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add history.txt
+          git diff --staged --quiet || git commit -m "chore: update topic history (short)"
+          git push
+
+  daily-long-video:
+    needs: daily-vertical-short
+    if: always() && (github.event_name == 'schedule' || github.event.inputs.format == 'long' || github.event.inputs.format == 'both')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Generate & Send Daily Long Video (16:9)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python generate.py \
+            --format "long" \
+            --topic "${{ github.event.inputs.custom_topic }}" \
+            --model "${{ github.event.inputs.ai_video_engine || 'wan-2.1-i2v' }}"
+
+      - name: Upload Long Video Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-long-video
+          path: output/final_long.mp4
+          retention-days: 7
+
+      - name: Save Topic History
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add history.txt
+          git diff --staged --quiet || git commit -m "chore: update topic history (long)"
+          git push
